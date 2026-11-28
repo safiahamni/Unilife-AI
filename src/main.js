@@ -1,9 +1,17 @@
 
 import Phaser from 'phaser';
+
+import AStar from './ai/AStar.js';
+import DecisionMaker from './ai/DecisionMaker.js';
+
 import Clock from './simulation/Clock.js';
 import Student from './simulation/Student.js';
 import { ACTIVITIES } from './simulation/Activities.js';
-import StudentCard from './ui/StudentCard.js';
+
+import CampusMap from './world/CampusMap.js';
+import CampusRenderer from './world/CampusRenderer.js';
+import StudentSprite from './world/StudentSprite.js';
+import InspectionPanel from './ui/InspectionPanel.js';
 
 class CampusScene extends Phaser.Scene {
     constructor() {
@@ -13,78 +21,117 @@ class CampusScene extends Phaser.Scene {
     create() {
         this.clock = new Clock();
 
-        this.cameras.main.setBackgroundColor('#b5d29a');
+        this.cameras.main.setBackgroundColor('#f5eedc');
 
-        // Game title
+        // Create the campus and AI components
+        this.campus = new CampusMap();
+        this.astar = new AStar(this.campus);
+        this.decisionMaker = new DecisionMaker();
+
+        this.campusRenderer = new CampusRenderer(
+            this, this.campus
+        );
+
+        // Day-night lighting overlay
+        this.lightingOverlay = this.add.rectangle(
+            480, 305, 960, 480, 0x354361, 0
+        ).setDepth(20);
+
+        // Header
+        this.add.rectangle(
+            0, 0, 960, 65, 0xf5eedc
+        ).setOrigin(0).setDepth(30);
+
         this.titleText = this.add.text(
-            480, 25, 'UniLife AI', {
-                fontSize: '32px',
+            480, 10, 'UniLife AI', {
+                fontSize: '25px',
                 fontFamily: 'Arial',
                 fontStyle: 'bold',
                 color: '#354b35'
             }
-        ).setOrigin(0.5, 0);
+        ).setOrigin(0.5, 0).setDepth(31);
 
         this.subtitleText = this.add.text(
-            480, 65, 'The Road to Finals', {
-                fontSize: '18px',
+            480, 39, 'The Road to Finals', {
+                fontSize: '14px',
                 fontFamily: 'Arial',
                 color: '#354b35'
             }
-        ).setOrigin(0.5, 0);
+        ).setOrigin(0.5, 0).setDepth(31);
 
         // Clock display
-        this.dayText = this.add.text(20, 20, 'Day 1 / 14', {
-            fontSize: '20px',
-            color: '#354b35',
-            fontStyle: 'bold'
-        });
+        this.dayText = this.add.text(
+            15, 10, 'Day 1 / 14', {
+                fontSize: '18px',
+                fontFamily: 'Arial',
+                fontStyle: 'bold',
+                color: '#354b35'
+            }
+        ).setDepth(31);
 
-        this.timeText = this.add.text(20, 50, '07:00', {
-            fontSize: '24px',
-            color: '#354b35'
-        });
+        this.timeText = this.add.text(
+            15, 35, '07:00', {
+                fontSize: '20px',
+                fontFamily: 'Arial',
+                color: '#354b35'
+            }
+        ).setDepth(31);
 
-        this.periodText = this.add.text(20, 80, 'Day', {
-            fontSize: '16px',
-            color: '#354b35'
-        });
+        this.periodText = this.add.text(
+            945, 20, 'Day', {
+                fontSize: '20px',
+                fontFamily: 'Arial',
+                color: '#354b35'
+            }
+        ).setOrigin(1, 0).setDepth(31);
 
-        // Create three students
+        // Create students
         this.students = [
             new Student('Random Agent', 'random', '#c77949'),
             new Student('Rule-based Agent', 'rule', '#528ab8'),
             new Student('Rational Agent', 'rational', '#9573bd')
         ];
 
-        // Create student cards
-        this.studentCards = this.students.map(
+        // Starting tile positions
+        const positions = [
+            { x: 4, y: 4 },
+            { x: 25, y: 10 },
+            { x: 4, y: 10 }
+        ];
+
+        this.studentSprites = this.students.map(
             (student, index) => {
-                return new StudentCard(
+                const position = positions[index];
+
+                return new StudentSprite(
                     this,
                     student,
-                    45 + index * 300,
-                    150
+                    this.campus,
+                    position.x,
+                    position.y
                 );
             }
         );
 
-        // Temporary activities for testing
-        this.students[0].startActivity(
-            'Study', ACTIVITIES.Study
-        );
+        // Create the student inspection panel
+        this.inspectionPanel = new InspectionPanel(this);
 
-        this.students[1].startActivity(
-            'Exercise', ACTIVITIES.Exercise
-        );
+        // Initialize students and click interactions
+        this.studentSprites.forEach(sprite => {
+            sprite.pendingAction = null;
 
-        this.students[2].startActivity(
-            'Sleep', ACTIVITIES.Sleep
-        );
+            sprite.container.on('pointerdown', () => {
+                this.inspectionPanel.show(sprite);
+            });
+        });
 
-        // Pause button
+        // Bottom toolbar
+        this.add.rectangle(
+            0, 545, 960, 55, 0xf5eedc
+        ).setOrigin(0).setDepth(30);
+
         this.pauseButton = this.createButton(
-            20, 540, 'Pause', () => {
+            15, 554, 'Pause', () => {
                 this.clock.togglePause();
 
                 this.pauseButton.setText(
@@ -93,19 +140,26 @@ class CampusScene extends Phaser.Scene {
             }
         );
 
-        // Speed buttons
         this.speedButtons = [];
 
         [1, 2, 5].forEach((speed, index) => {
             const button = this.createButton(
-                200 + index * 90,
-                540,
+                165 + index * 75,
+                554,
                 `${speed}x`,
                 () => this.changeSpeed(speed)
             );
 
             this.speedButtons.push(button);
         });
+
+        this.add.text(
+            940, 572, 'Campus Simulation', {
+                fontSize: '15px',
+                fontFamily: 'Arial',
+                color: '#536b4c'
+            }
+        ).setOrigin(1, 0.5).setDepth(31);
 
         // Simulation timer
         this.clockTimer = this.time.addEvent({
@@ -117,20 +171,19 @@ class CampusScene extends Phaser.Scene {
 
         this.changeSpeed(1);
         this.updateLighting();
-        this.studentCards.forEach(card => card.update());
     }
 
     createButton(x, y, label, callback) {
         const button = this.add.text(x, y, label, {
-            fontSize: '20px',
+            fontSize: '17px',
             fontFamily: 'Arial',
             color: '#ffffff',
             backgroundColor: '#536b4c',
             padding: {
-                x: 16,
-                y: 10
+                x: 15,
+                y: 8
             }
-        });
+        }).setDepth(31);
 
         button.setInteractive({ useHandCursor: true });
         button.on('pointerdown', callback);
@@ -153,23 +206,121 @@ class CampusScene extends Phaser.Scene {
         });
     }
 
+    updateAgent(student, sprite, period) {
+
+        // Case 1: Student is performing an activity
+        if (student.remainingTicks > 0) {
+            student.tick(period);
+            return;
+        }
+
+        // Case 2: Student has no planned activity
+        if (!sprite.pendingAction) {
+
+            const action =
+                this.decisionMaker.chooseAction(student);
+
+            const building =
+                this.campus.getBuilding(action.destination);
+
+            const path = this.astar.findPath(
+                {
+                    x: sprite.tileX,
+                    y: sprite.tileY
+                },
+                building.entrance
+            );
+
+            if (path.length === 0) {
+                student.tick(period);
+                return;
+            }
+
+            sprite.pendingAction = action;
+            sprite.setPath(path);
+        }
+
+        // Case 3: Student is traveling
+        if (sprite.isMoving) {
+
+            // Travel up to 6 tiles per simulation tick
+            for (let i = 0; i < 6; i++) {
+                if (!sprite.isMoving) break;
+
+                sprite.moveOneStep();
+            }
+
+            student.tick(period);
+            return;
+        }
+
+        // Case 4: Student has reached the destination
+        const action = sprite.pendingAction;
+
+        student.startActivity(
+            action.activity,
+            ACTIVITIES[action.activity]
+        );
+
+        sprite.pendingAction = null;
+
+        student.tick(period);
+    }
+
+    resolveStudentOverlap() {
+        const groups = new Map();
+
+        // Group students occupying the same tile
+        this.studentSprites.forEach(sprite => {
+            const key = `${sprite.tileX},${sprite.tileY}`;
+
+            if (!groups.has(key)) {
+                groups.set(key, []);
+            }
+
+            groups.get(key).push(sprite);
+        });
+
+        // Spread overlapping students apart
+        groups.forEach(group => {
+            const spacing = 70;
+
+            group.forEach((sprite, index) => {
+                const offsetX =
+                    (index - (group.length - 1) / 2)
+                    * spacing;
+
+                const position = this.campus.tileToPixel(
+                    sprite.tileX,
+                    sprite.tileY
+                );
+
+                sprite.container.setPosition(
+                    position.x + offsetX,
+                    position.y + 65
+                );
+            });
+        });
+    }
+
+
     updateClock() {
         if (this.clock.paused || this.clock.finished) {
             return;
         }
 
-        // Get the period of the current interval
         const period = this.clock.getPeriod();
 
-        // Update every student
-        this.students.forEach(student => {
-            student.tick(period);
+        this.students.forEach((student, index) => {
+            this.updateAgent(
+                student,
+                this.studentSprites[index],
+                period
+            );
         });
 
-        // Advance the shared clock
         this.clock.tick();
 
-        // Update the interface
         this.dayText.setText(
             `Day ${this.clock.day} / ${this.clock.maxDays}`
         );
@@ -177,9 +328,13 @@ class CampusScene extends Phaser.Scene {
         this.timeText.setText(this.clock.getTime());
         this.periodText.setText(this.clock.getPeriod());
 
-        this.studentCards.forEach(card => {
-            card.update();
+        this.studentSprites.forEach(sprite => {
+            sprite.update();
         });
+
+        this.resolveStudentOverlap();
+
+        this.inspectionPanel.update();
 
         this.updateLighting();
 
@@ -192,27 +347,15 @@ class CampusScene extends Phaser.Scene {
     updateLighting() {
         const period = this.clock.getPeriod();
 
-        let backgroundColor;
-        let textColor;
-
         if (period === 'Day') {
-            backgroundColor = '#b5d29a';
-            textColor = '#354b35';
+            this.lightingOverlay.setAlpha(0);
         } else if (period === 'Evening') {
-            backgroundColor = '#e6bc91';
-            textColor = '#624c37';
+            this.lightingOverlay.setFillStyle(0xe6a45c);
+            this.lightingOverlay.setAlpha(0.2);
         } else {
-            backgroundColor = '#354361';
-            textColor = '#ffffff';
+            this.lightingOverlay.setFillStyle(0x24365e);
+            this.lightingOverlay.setAlpha(0.48);
         }
-
-        this.cameras.main.setBackgroundColor(backgroundColor);
-
-        this.titleText.setColor(textColor);
-        this.subtitleText.setColor(textColor);
-        this.dayText.setColor(textColor);
-        this.timeText.setColor(textColor);
-        this.periodText.setColor(textColor);
     }
 }
 
