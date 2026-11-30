@@ -5,6 +5,16 @@ import {
     ACADEMIC_SETTINGS
 } from './AcademicConfig.js';
 
+import MentalFatigue from './MentalFatigue.js';
+
+import HiddenMarkovModel
+    from '../ai/HiddenMarkovModel.js';
+
+import {
+    getTransitionMatrix,
+    FATIGUE_UPDATE_INTERVAL
+} from '../ai/FatigueConfig.js';
+
 export default class Student {
     constructor(name, agentType, color) {
         this.name = name;
@@ -28,6 +38,21 @@ export default class Student {
         this.activityEffects = null;
         // Academic progress
         this.academic = new AcademicProgress();
+
+        // Actual hidden mental fatigue
+        this.mentalFatigue = new MentalFatigue();
+
+        // HMM estimator for the rational agent only
+        this.hmm = agentType === 'rational'
+            ? new HiddenMarkovModel()
+            : null;
+
+        // Track time spent on the current fatigue activity
+        this.fatigueTicks = 0;
+        this.fatigueActivity = null;
+
+        // Most recent observable evidence
+        this.lastFatigueObservation = null;
         this.academicTarget = null;
         this.studyLocation = 'library';
     }
@@ -164,6 +189,50 @@ export default class Student {
         return 0.25;
     }
 
+
+    updateMentalFatigue() {
+
+        const activity = this.currentActivity;
+
+        // Restart the interval when activity changes
+        if (this.fatigueActivity !== activity) {
+            this.fatigueActivity = activity;
+            this.fatigueTicks = 0;
+        }
+
+        this.fatigueTicks++;
+
+        if (this.fatigueTicks < FATIGUE_UPDATE_INTERVAL) {
+            return;
+        }
+
+        this.fatigueTicks = 0;
+
+        // Choose transition probabilities
+        // based on the current activity
+        const transitionMatrix =
+            getTransitionMatrix(activity);
+
+        // Environment updates the actual hidden state
+        // and generates observable evidence
+        const observation = this.mentalFatigue.step(
+            transitionMatrix
+        );
+
+        this.lastFatigueObservation = observation;
+
+        // Rational agent updates its beliefs
+        // using only the observable evidence
+        if (this.hmm) {
+
+            this.hmm.update(
+                observation,
+                transitionMatrix
+            );
+        }
+    }
+
+
     updateAcademicProgress() {
         if (!this.academicTarget || !this.activityEffects) {
             return;
@@ -177,8 +246,13 @@ export default class Student {
                 ? ACADEMIC_SETTINGS.libraryMultiplier
                 : ACADEMIC_SETTINGS.dormMultiplier;
 
+        const fatigueMultiplier =
+            this.mentalFatigue.getProductivityMultiplier();
+
         const productivity =
-            healthMultiplier * locationMultiplier;
+            healthMultiplier *
+            locationMultiplier *
+            fatigueMultiplier;
 
         const duration = this.activityEffects.duration;
 
@@ -207,6 +281,9 @@ export default class Student {
     }
 
     tick(period = 'Day') {
+
+        this.updateMentalFatigue();
+
         const isSleeping =
             this.currentActivity === 'Sleep' ||
             this.currentActivity === 'Nap';

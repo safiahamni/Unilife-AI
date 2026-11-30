@@ -4,6 +4,10 @@ import {
     ASSIGNMENTS
 } from '../simulation/AcademicConfig.js';
 
+import {
+    FATIGUE_STATES
+} from '../ai/FatigueConfig.js';
+
 export default class InspectionPanel {
     constructor(scene) {
         this.scene = scene;
@@ -63,28 +67,37 @@ export default class InspectionPanel {
 
         this.container.setDepth(50);
 
+ 
         // Tab buttons
         this.statusButton = this.createTabButton(
             16, 100, 'Status', 'status'
         );
 
         this.academicButton = this.createTabButton(
-            154, 100, 'Academic', 'academic'
+            108, 100, 'Academic', 'academic'
+        );
+
+        this.hmmButton = this.createTabButton(
+            200, 100, 'HMM', 'hmm'
         );
 
         // Separate containers for each tab
         this.statusContent = scene.add.container(0, 0);
         this.academicContent = scene.add.container(0, 0);
+        this.hmmContent = scene.add.container(0, 0);
 
         this.container.add([
             this.statusContent,
-            this.academicContent
+            this.academicContent,
+            this.hmmContent
         ]);
 
         this.createStatusContent();
         this.createAcademicContent();
+        this.createHMMContent();
 
         this.switchTab('status');
+
 
         this.container.setVisible(false);
     }
@@ -97,7 +110,7 @@ export default class InspectionPanel {
                 fontStyle: 'bold',
                 color: '#ffffff',
                 backgroundColor: '#536b4c',
-                fixedWidth: 130,
+                fixedWidth: 84,
                 align: 'center',
                 padding: {
                     y: 7
@@ -114,6 +127,7 @@ export default class InspectionPanel {
         return button;
     }
 
+    
     switchTab(tab) {
         this.activeTab = tab;
 
@@ -125,6 +139,10 @@ export default class InspectionPanel {
             tab === 'academic'
         );
 
+        this.hmmContent.setVisible(
+            tab === 'hmm'
+        );
+
         this.statusButton.setBackgroundColor(
             tab === 'status'
                 ? '#536b4c'
@@ -133,6 +151,12 @@ export default class InspectionPanel {
 
         this.academicButton.setBackgroundColor(
             tab === 'academic'
+                ? '#536b4c'
+                : '#a4ad9b'
+        );
+
+        this.hmmButton.setBackgroundColor(
+            tab === 'hmm'
                 ? '#536b4c'
                 : '#a4ad9b'
         );
@@ -428,6 +452,245 @@ export default class InspectionPanel {
         });
     }
 
+
+
+    // -----------------------------
+    // HMM TAB
+    // -----------------------------
+
+    createHMMContent() {
+
+        this.hmmBars = {};
+
+        this.hmmDetails =
+            this.scene.add.container(0, 0);
+
+        this.hmmContent.add(this.hmmDetails);
+
+        const title = this.scene.add.text(
+            16, 139, 'Mental Fatigue Estimation', {
+                fontSize: '15px',
+                fontStyle: 'bold',
+                color: '#536b4c'
+            }
+        );
+
+        const stateLabel = this.scene.add.text(
+            16, 164, 'Most likely state:', {
+                fontSize: '12px',
+                color: '#687565'
+            }
+        );
+
+        this.hmmStateText = this.scene.add.text(
+            16, 181, 'Fresh', {
+                fontSize: '20px',
+                fontStyle: 'bold',
+                color: '#9573bd'
+            }
+        );
+
+        this.hmmDetails.add([
+            title,
+            stateLabel,
+            this.hmmStateText
+        ]);
+
+        // Probability bars
+        const colors = [
+            0x75a77a,
+            0xd9b65d,
+            0xd98282
+        ];
+
+        FATIGUE_STATES.forEach((state, index) => {
+            this.hmmBars[state] =
+                this.createHMMBar(
+                    state,
+                    211 + index * 30,
+                    colors[index]
+                );
+        });
+
+        // Latest observation
+        this.hmmObservationText =
+            this.scene.add.text(
+                16, 307, '', {
+                    fontSize: '12px',
+                    color: '#354b35'
+                }
+            );
+
+        // Expected mental productivity
+        this.hmmProductivityText =
+            this.scene.add.text(
+                16, 330, '', {
+                    fontSize: '13px',
+                    fontStyle: 'bold',
+                    color: '#795b9b'
+                }
+            );
+
+        this.hmmCountText =
+            this.scene.add.text(
+                16, 353, '', {
+                    fontSize: '12px',
+                    color: '#687565'
+                }
+            );
+
+        const explanation = this.scene.add.text(
+            16, 379,
+            'Fatigue is estimated from observations ' +
+            'and previous activities. ' +
+            'The actual state is hidden.',
+            {
+                fontSize: '12px',
+                color: '#687565',
+                wordWrap: { width: 268 }
+            }
+        );
+
+        this.hmmDetails.add([
+            this.hmmObservationText,
+            this.hmmProductivityText,
+            this.hmmCountText,
+            explanation
+        ]);
+
+        // Message for non-HMM agents
+        this.hmmUnavailableText =
+            this.scene.add.text(
+                16, 160,
+                'HMM estimation unavailable\n\n' +
+                'This agent does not use a Hidden ' +
+                'Markov Model to estimate mental fatigue.\n\n' +
+                'Mental fatigue still affects its ' +
+                'academic productivity.',
+                {
+                    fontSize: '14px',
+                    color: '#687565',
+                    wordWrap: { width: 268 }
+                }
+            );
+
+        this.hmmContent.add(
+            this.hmmUnavailableText
+        );
+    }
+
+    createHMMBar(name, y, color) {
+
+        const label = this.scene.add.text(
+            16, y, name, {
+                fontSize: '12px',
+                color: '#354b35'
+            }
+        );
+
+        const valueText = this.scene.add.text(
+            284, y, '0%', {
+                fontSize: '12px',
+                color: '#354b35'
+            }
+        ).setOrigin(1, 0);
+
+        const background = this.scene.add.rectangle(
+            16, y + 16, 268, 8, 0xe4e1d8
+        ).setOrigin(0);
+
+        const fill = this.scene.add.rectangle(
+            16, y + 16, 268, 8, color
+        ).setOrigin(0);
+
+        this.hmmDetails.add([
+            label,
+            valueText,
+            background,
+            fill
+        ]);
+
+        return {
+            fill,
+            valueText
+        };
+    }
+
+    updateHMM(student) {
+
+        const hasHMM = Boolean(student.hmm);
+
+        this.hmmDetails.setVisible(hasHMM);
+
+        this.hmmUnavailableText.setVisible(
+            !hasHMM
+        );
+
+        if (!hasHMM) {
+            return;
+        }
+
+        const belief = student.hmm.getBelief();
+
+        const mostLikelyState =
+            student.hmm.getMostLikelyState();
+
+        const expectedProductivity =
+            student.hmm.getExpectedProductivity();
+
+        const stateColors = {
+            Fresh: '#43834b',
+            Tired: '#b08a36',
+            Exhausted: '#c76565'
+        };
+
+        this.hmmStateText.setText(
+            mostLikelyState
+        );
+
+        this.hmmStateText.setColor(
+            stateColors[mostLikelyState]
+        );
+
+        // Update probability bars
+        FATIGUE_STATES.forEach((state, index) => {
+
+            const probability = belief[index];
+
+            const bar = this.hmmBars[state];
+
+            bar.fill.setDisplaySize(
+                268 * probability,
+                8
+            );
+
+            bar.valueText.setText(
+                `${(probability * 100).toFixed(1)}%`
+            );
+        });
+
+        const observation =
+            student.lastFatigueObservation ||
+            'No observation yet';
+
+        this.hmmObservationText.setText(
+            `Observation: ${observation}`
+        );
+
+        this.hmmProductivityText.setText(
+            `Expected productivity: ${
+                (expectedProductivity * 100).toFixed(1)
+            }%`
+        );
+
+        this.hmmCountText.setText(
+            `Observations received: ${
+                student.hmm.observationCount
+            }`
+        );
+    }
+
+
     // -----------------------------
     // PANEL ANIMATIONS
     // -----------------------------
@@ -541,9 +804,9 @@ export default class InspectionPanel {
                     'Follows physical needs and deadline priorities.'
             },
             rational: {
-                name: 'Utility-based prototype',
+                name: 'HMM-aware utility agent',
                 description:
-                    'Balances physical needs, mastery and academic urgency.'
+                    'Balances physical needs, academic urgency and estimated mental fatigue.'
             }
         };
 
@@ -611,6 +874,9 @@ export default class InspectionPanel {
 
         // Update academic information
         this.updateAcademic(student);
+
+        // Update mental fatigue estimation
+        this.updateHMM(student);        
     }
 }
 

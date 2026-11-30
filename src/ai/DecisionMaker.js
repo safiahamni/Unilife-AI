@@ -1,10 +1,15 @@
-
 import { ACTIVITIES } from '../simulation/Activities.js';
 
 import {
     SUBJECTS,
     ASSIGNMENTS
 } from '../simulation/AcademicConfig.js';
+
+import {
+    getTransitionMatrix,
+    FATIGUE_STATES,
+    FATIGUE_MULTIPLIERS
+} from './FatigueConfig.js';
 
 export const ACTIONS = [
     { activity: 'Study', destination: 'library' },
@@ -202,6 +207,39 @@ export default class DecisionMaker {
         return this.getAction('Relax');
     }
 
+
+
+    getExpectedMentalRecovery(student, activity) {
+
+        if (!student.hmm) {
+            return 0;
+        }
+
+        const currentProductivity =
+            student.hmm.getExpectedProductivity();
+
+        const transitionMatrix =
+            getTransitionMatrix(activity);
+
+        const predictedBelief =
+            student.hmm.predict(transitionMatrix);
+
+        const predictedProductivity =
+            predictedBelief.reduce(
+                (total, probability, index) => {
+
+                    const state = FATIGUE_STATES[index];
+
+                    return total +
+                        probability *
+                        FATIGUE_MULTIPLIERS[state];
+                },
+                0
+            );
+
+        return predictedProductivity - currentProductivity;
+    }
+
     // Utility-based rational agent
     rationalAction(student, currentDay) {
         const candidates = [];
@@ -231,6 +269,11 @@ export default class DecisionMaker {
                 this.getAction('Assignment', target)
             );
         });
+
+        const expectedMentalProductivity =
+            student.hmm
+                ? student.hmm.getExpectedProductivity()
+                : 1;
 
         const scores = candidates.map(action => {
             const effects = ACTIVITIES[action.activity];
@@ -270,7 +313,8 @@ export default class DecisionMaker {
                 score +=
                     (20 + 60 * urgency) *
                     knowledgeGap *
-                    student.getProductivityMultiplier();
+                    student.getProductivityMultiplier() *
+                    expectedMentalProductivity;
             }
 
             // Academic utility for assignments
@@ -291,8 +335,28 @@ export default class DecisionMaker {
 
                 score +=
                     (25 + 70 * urgency) *
-                    remainingWork +
+                    remainingWork *
+                    expectedMentalProductivity +
                     completionBonus;
+            }
+
+            // Reward activities that improve mental fatigue
+            if (
+                action.activity === 'Sleep' ||
+                action.activity === 'Nap' ||
+                action.activity === 'Relax'
+            ) {
+
+                const expectedRecovery =
+                    this.getExpectedMentalRecovery(
+                        student,
+                        action.activity
+                    );
+
+                const recoveryBonus =
+                    Math.max(0, expectedRecovery) * 80;
+
+                score += recoveryBonus;
             }
 
             // Prefer time-efficient activities
