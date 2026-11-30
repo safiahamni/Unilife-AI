@@ -7,6 +7,7 @@ import DecisionMaker from './ai/DecisionMaker.js';
 import Clock from './simulation/Clock.js';
 import Student from './simulation/Student.js';
 import { ACTIVITIES } from './simulation/Activities.js';
+import AcademicScheduler from './simulation/AcademicScheduler.js';
 
 import CampusMap from './world/CampusMap.js';
 import CampusRenderer from './world/CampusRenderer.js';
@@ -20,6 +21,7 @@ class CampusScene extends Phaser.Scene {
 
     create() {
         this.clock = new Clock();
+        this.academicScheduler = new AcademicScheduler();
 
         this.cameras.main.setBackgroundColor('#f5eedc');
 
@@ -218,7 +220,10 @@ class CampusScene extends Phaser.Scene {
         if (!sprite.pendingAction) {
 
             const action =
-                this.decisionMaker.chooseAction(student);
+                this.decisionMaker.chooseAction(
+                    student,
+                    this.clock.day
+                );
 
             const building =
                 this.campus.getBuilding(action.destination);
@@ -259,7 +264,9 @@ class CampusScene extends Phaser.Scene {
 
         student.startActivity(
             action.activity,
-            ACTIVITIES[action.activity]
+            ACTIVITIES[action.activity],
+            action.target || null,
+            action.destination
         );
 
         sprite.pendingAction = null;
@@ -320,6 +327,13 @@ class CampusScene extends Phaser.Scene {
         });
 
         this.clock.tick();
+        
+        this.students.forEach(student => {
+            this.academicScheduler.update(
+                student,
+                this.clock
+            );
+        });
 
         this.dayText.setText(
             `Day ${this.clock.day} / ${this.clock.maxDays}`

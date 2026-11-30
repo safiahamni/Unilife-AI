@@ -1,6 +1,11 @@
 
 import { ACTIVITIES } from '../simulation/Activities.js';
 
+import {
+    SUBJECTS,
+    ASSIGNMENTS
+} from '../simulation/AcademicConfig.js';
+
 export const ACTIONS = [
     { activity: 'Study', destination: 'library' },
     { activity: 'Assignment', destination: 'library' },
@@ -13,39 +18,130 @@ export const ACTIONS = [
 
 export default class DecisionMaker {
 
-    chooseAction(student) {
+    chooseAction(student, currentDay = 1) {
         switch (student.agentType) {
             case 'random':
-                return this.randomAction();
+                return this.randomAction(student);
 
             case 'rule':
-                return this.ruleBasedAction(student);
+                return this.ruleBasedAction(
+                    student, currentDay
+                );
 
             case 'rational':
-                return this.rationalAction(student);
+                return this.rationalAction(
+                    student, currentDay
+                );
 
             default:
-                return this.randomAction();
+                return this.randomAction(student);
         }
     }
 
-    getAction(activity) {
-        return ACTIONS.find(
-            action => action.activity === activity
+    getAction(activity, target = null) {
+        const action = ACTIONS.find(
+            item => item.activity === activity
         );
+
+        return {
+            ...action,
+            target
+        };
+    }
+
+    // Select a random item from an array
+    randomItem(items) {
+        return items[
+            Math.floor(Math.random() * items.length)
+        ];
+    }
+
+    // Find all available study targets
+    getStudyTargets(student) {
+        const targets = [];
+
+        SUBJECTS.forEach(subject => {
+            // Skip exams that have already been taken
+            if (
+                student.academic.examResults[subject.id]
+                !== null
+            ) {
+                return;
+            }
+
+            subject.topics.forEach(topic => {
+                const mastery =
+                    student.academic.mastery[subject.id][topic];
+
+                if (mastery < 100) {
+                    targets.push({
+                        subjectId: subject.id,
+                        topic,
+                        mastery,
+                        examDay: subject.examDay
+                    });
+                }
+            });
+        });
+
+        return targets;
+    }
+
+    // Find all incomplete assignments
+    getAssignmentTargets(student) {
+        return ASSIGNMENTS.filter(config =>
+            !student.academic.assignments[config.id].completed
+        ).map(config => ({
+            assignmentId: config.id,
+            deadlineDay: config.deadlineDay,
+            progress:
+                student.academic.assignments[config.id].progress
+        }));
     }
 
     // Random agent
-    randomAction() {
-        const index = Math.floor(
-            Math.random() * ACTIONS.length
-        );
+    randomAction(student) {
+        const studyTargets =
+            this.getStudyTargets(student);
 
-        return ACTIONS[index];
+        const assignmentTargets =
+            this.getAssignmentTargets(student);
+
+        const available = ACTIONS.filter(action => {
+            if (action.activity === 'Study') {
+                return studyTargets.length > 0;
+            }
+
+            if (action.activity === 'Assignment') {
+                return assignmentTargets.length > 0;
+            }
+
+            return true;
+        });
+
+        const action = this.randomItem(available);
+
+        if (action.activity === 'Study') {
+            return this.getAction(
+                'Study',
+                this.randomItem(studyTargets)
+            );
+        }
+
+        if (action.activity === 'Assignment') {
+            return this.getAction(
+                'Assignment',
+                this.randomItem(assignmentTargets)
+            );
+        }
+
+        return this.getAction(action.activity);
     }
 
     // Rule-based agent
-    ruleBasedAction(student) {
+    ruleBasedAction(student, currentDay) {
+
+        // Physical needs have priority
         if (student.energy <= 25) {
             return this.getAction('Sleep');
         }
@@ -62,12 +158,81 @@ export default class DecisionMaker {
             return this.getAction('Sleep');
         }
 
-        return this.getAction('Study');
+        const assignments =
+            this.getAssignmentTargets(student);
+
+        assignments.sort(
+            (a, b) => a.deadlineDay - b.deadlineDay
+        );
+
+        // Prioritize assignments due within two days
+        if (
+            assignments.length > 0 &&
+            assignments[0].deadlineDay - currentDay <= 2
+        ) {
+            return this.getAction(
+                'Assignment',
+                assignments[0]
+            );
+        }
+
+        const studyTargets =
+            this.getStudyTargets(student);
+
+        // Nearest exam first, weakest topic second
+        studyTargets.sort((a, b) =>
+            a.examDay - b.examDay ||
+            a.mastery - b.mastery
+        );
+
+        if (studyTargets.length > 0) {
+            return this.getAction(
+                'Study',
+                studyTargets[0]
+            );
+        }
+
+        if (assignments.length > 0) {
+            return this.getAction(
+                'Assignment',
+                assignments[0]
+            );
+        }
+
+        return this.getAction('Relax');
     }
 
-    // Temporary rational agent
-    rationalAction(student) {
-        const scores = ACTIONS.map(action => {
+    // Utility-based rational agent
+    rationalAction(student, currentDay) {
+        const candidates = [];
+
+        // Add physical activities
+        ACTIONS.forEach(action => {
+            if (
+                action.activity !== 'Study' &&
+                action.activity !== 'Assignment'
+            ) {
+                candidates.push(
+                    this.getAction(action.activity)
+                );
+            }
+        });
+
+        // Add every possible study target
+        this.getStudyTargets(student).forEach(target => {
+            candidates.push(
+                this.getAction('Study', target)
+            );
+        });
+
+        // Add every incomplete assignment
+        this.getAssignmentTargets(student).forEach(target => {
+            candidates.push(
+                this.getAction('Assignment', target)
+            );
+        });
+
+        const scores = candidates.map(action => {
             const effects = ACTIVITIES[action.activity];
 
             const energyNeed =
@@ -82,21 +247,55 @@ export default class DecisionMaker {
             const hungerNeed =
                 student.hunger / 100;
 
+            // Physical utility
             let score =
                 effects.energy * energyNeed +
                 effects.health * healthNeed -
                 effects.stress * stressNeed -
                 effects.hunger * hungerNeed;
 
-            // Temporary academic reward
-            if (
-                action.activity === 'Study' ||
-                action.activity === 'Assignment'
-            ) {
-                score += 20;
+            // Academic utility for studying
+            if (action.activity === 'Study') {
+                const daysLeft = Math.max(
+                    0,
+                    action.target.examDay - currentDay
+                );
+
+                const urgency =
+                    1 / (daysLeft + 1);
+
+                const knowledgeGap =
+                    (100 - action.target.mastery) / 100;
+
+                score +=
+                    (20 + 60 * urgency) *
+                    knowledgeGap *
+                    student.getProductivityMultiplier();
             }
 
-            // Prefer efficient activities
+            // Academic utility for assignments
+            if (action.activity === 'Assignment') {
+                const daysLeft = Math.max(
+                    0,
+                    action.target.deadlineDay - currentDay
+                );
+
+                const urgency =
+                    1 / (daysLeft + 1);
+
+                const remainingWork =
+                    (100 - action.target.progress) / 100;
+
+                const completionBonus =
+                    action.target.progress >= 70 ? 15 : 0;
+
+                score +=
+                    (25 + 70 * urgency) *
+                    remainingWork +
+                    completionBonus;
+            }
+
+            // Prefer time-efficient activities
             score /= Math.sqrt(effects.duration);
 
             return {
@@ -106,6 +305,9 @@ export default class DecisionMaker {
         });
 
         scores.sort((a, b) => b.score - a.score);
+
+        // Save scores for our future AI decision panel
+        student.lastDecisionScores = scores;
 
         return scores[0].action;
     }

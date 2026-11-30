@@ -1,3 +1,9 @@
+import AcademicProgress from './AcademicProgress.js';
+
+import {
+    SUBJECTS,
+    ACADEMIC_SETTINGS
+} from './AcademicConfig.js';
 
 export default class Student {
     constructor(name, agentType, color) {
@@ -20,6 +26,10 @@ export default class Student {
         this.currentActivity = 'Idle';
         this.remainingTicks = 0;
         this.activityEffects = null;
+        // Academic progress
+        this.academic = new AcademicProgress();
+        this.academicTarget = null;
+        this.studyLocation = 'library';
     }
 
     clampStats() {
@@ -62,7 +72,7 @@ export default class Student {
         return '😐';
     }
 
-    startActivity(name, activity) {
+    startActivity(name, activity, target = null, location = 'library') {
         if (this.remainingTicks > 0) {
             return false;
         }
@@ -70,10 +80,41 @@ export default class Student {
         this.currentActivity = name;
         this.remainingTicks = activity.duration;
         this.activityEffects = activity;
+        this.studyLocation = location;
+        this.academicTarget = target;
+
+        // Select a default study target
+        if (name === 'Study' && !this.academicTarget) {
+            const subjects = SUBJECTS.filter(subject =>
+                this.academic.getSubjectMastery(subject.id) < 100
+            );
+
+            if (subjects.length > 0) {
+                const subject = subjects[
+                    Math.floor(Math.random() * subjects.length)
+                ];
+
+                this.academicTarget = {
+                    subjectId: subject.id,
+                    topic: this.academic.getWeakestTopic(subject.id)
+                };
+            }
+        }
+
+        // Select a default assignment target
+        if (name === 'Assignment' && !this.academicTarget) {
+            const assignments =
+                this.academic.getIncompleteAssignments();
+
+            if (assignments.length > 0) {
+                this.academicTarget = {
+                    assignmentId: assignments[0].id
+                };
+            }
+        }
 
         return true;
     }
-
     updateHealth() {
         // Track prolonged low energy
         if (this.energy <= 20) {
@@ -123,6 +164,48 @@ export default class Student {
         return 0.25;
     }
 
+    updateAcademicProgress() {
+        if (!this.academicTarget || !this.activityEffects) {
+            return;
+        }
+
+        const healthMultiplier =
+            this.getProductivityMultiplier();
+
+        const locationMultiplier =
+            this.studyLocation === 'library'
+                ? ACADEMIC_SETTINGS.libraryMultiplier
+                : ACADEMIC_SETTINGS.dormMultiplier;
+
+        const productivity =
+            healthMultiplier * locationMultiplier;
+
+        const duration = this.activityEffects.duration;
+
+        if (this.currentActivity === 'Study') {
+            const gain =
+                (ACADEMIC_SETTINGS.baseStudyGain / duration)
+                * productivity;
+
+            this.academic.study(
+                this.academicTarget.subjectId,
+                this.academicTarget.topic,
+                gain
+            );
+        }
+
+        if (this.currentActivity === 'Assignment') {
+            const gain =
+                (ACADEMIC_SETTINGS.baseAssignmentGain / duration)
+                * productivity;
+
+            this.academic.workOnAssignment(
+                this.academicTarget.assignmentId,
+                gain
+            );
+        }
+    }
+
     tick(period = 'Day') {
         const isSleeping =
             this.currentActivity === 'Sleep' ||
@@ -136,11 +219,14 @@ export default class Student {
             this.stress += effects.stress / effects.duration;
             this.hunger += effects.hunger / effects.duration;
 
+            this.updateAcademicProgress();
+
             this.remainingTicks--;
 
             if (this.remainingTicks === 0) {
                 this.currentActivity = 'Idle';
                 this.activityEffects = null;
+                this.academicTarget = null;
             }
         } else {
             // Natural effects while idle
