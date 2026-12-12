@@ -4,9 +4,11 @@
   "description": "An interactive AI simulation of university student life and rational decision-making.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test \"src/**/test*.js\" \"test/*.test.js\"",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "simulate": "node scripts/simulate.js",
+    "dataset": "node scripts/dataset.js"
   },
   "repository": {
     "type": "git",

@@ -1,19 +1,13 @@
+import Movement from '../simulation/Movement.js';
 
 import { MAP_OFFSET_Y } from './CampusRenderer.js';
 
-export default class StudentSprite {
+export default class StudentSprite extends Movement {
     constructor(scene, student, campus, tileX, tileY) {
+        super(tileX, tileY);
         this.scene = scene;
         this.student = student;
         this.campus = campus;
-
-        this.tileX = tileX;
-        this.tileY = tileY;
-
-        // Movement variables
-        this.path = [];
-        this.isMoving = false;
-        this.pendingAction = null;
 
         const position = campus.tileToPixel(tileX, tileY);
         const color = parseInt(
@@ -123,24 +117,8 @@ export default class StudentSprite {
         }); 
     }
 
-    // Receive a path calculated by A*
-    setPath(path) {
-        this.path = path.slice(1);
-        this.isMoving = this.path.length > 0;
-    }
-
-    // Move to the next tile in the path
     moveOneStep() {
-        if (this.path.length === 0) {
-            this.isMoving = false;
-            return;
-        }
-
-        const nextTile = this.path.shift();
-
-        this.tileX = nextTile.x;
-        this.tileY = nextTile.y;
-
+        super.moveOneStep();
         const position = this.campus.tileToPixel(
             this.tileX,
             this.tileY
@@ -150,10 +128,6 @@ export default class StudentSprite {
             position.x,
             position.y + MAP_OFFSET_Y
         );
-
-        if (this.path.length === 0) {
-            this.isMoving = false;
-        }
     }
 
     // Update mood and activity labels

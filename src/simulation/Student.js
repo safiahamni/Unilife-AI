@@ -16,7 +16,8 @@ import {
 } from '../ai/FatigueConfig.js';
 
 export default class Student {
-    constructor(name, agentType, color) {
+    constructor(name, agentType, color, random = Math.random, streams) {
+        this.random = random;
         this.name = name;
         this.agentType = agentType;
         this.color = color;
@@ -40,7 +41,9 @@ export default class Student {
         this.academic = new AcademicProgress();
 
         // Actual hidden mental fatigue
-        this.mentalFatigue = new MentalFatigue();
+        this.mentalFatigue = new MentalFatigue(
+            streams?.transition ?? random, streams?.observation ?? random
+        );
 
         // HMM estimator for the rational agent only
         this.hmm = agentType === 'rational'
@@ -116,7 +119,7 @@ export default class Student {
 
             if (subjects.length > 0) {
                 const subject = subjects[
-                    Math.floor(Math.random() * subjects.length)
+                    Math.floor(this.random() * subjects.length)
                 ];
 
                 this.academicTarget = {

@@ -1,0 +1,123 @@
+{
+  "features": [
+    "minutesUntilDeadline",
+    "progress",
+    "pendingAssignments",
+    "energy",
+    "health",
+    "stress",
+    "hunger",
+    "tileX",
+    "tileY",
+    "isNight"
+  ],
+  "tree": {
+    "n": 70246,
+    "hits": 38711,
+    "risk": 0.5510776414315406,
+    "seeds": 350,
+    "episodes": 1050,
+    "feature": "progress",
+    "threshold": 91.59375,
+    "gain": 1074.9570661430043,
+    "left": {
+      "n": 67024,
+      "hits": 35650,
+      "risk": 0.5318990212461208,
+      "seeds": 350,
+      "episodes": 1050,
+      "feature": "pendingAssignments",
+      "threshold": 2.5,
+      "gain": 192.69561813547625,
+      "left": {
+        "n": 16224,
+        "hits": 9718,
+        "risk": 0.5989891518737672,
+        "seeds": 310,
+        "episodes": 541,
+        "feature": "progress",
+        "threshold": 47.81249999999999,
+        "gain": 102.93263932494119,
+        "left": {
+          "n": 4670,
+          "hits": 3211,
+          "risk": 0.6875802997858672,
+          "seeds": 248,
+          "episodes": 329
+        },
+        "right": {
+          "n": 11554,
+          "hits": 6507,
+          "risk": 0.5631815821360567,
+          "seeds": 310,
+          "episodes": 541
+        }
+      },
+      "right": {
+        "n": 50800,
+        "hits": 25932,
+        "risk": 0.5104724409448819,
+        "seeds": 350,
+        "episodes": 1050,
+        "feature": "minutesUntilDeadline",
+        "threshold": 6787.5,
+        "gain": 246.64076730426677,
+        "left": {
+          "n": 28979,
+          "hits": 13554,
+          "risk": 0.46771800269160424,
+          "seeds": 350,
+          "episodes": 969
+        },
+        "right": {
+          "n": 21821,
+          "hits": 12378,
+          "risk": 0.5672517299848769,
+          "seeds": 350,
+          "episodes": 700
+        }
+      }
+    },
+    "right": {
+      "n": 3222,
+      "hits": 3061,
+      "risk": 0.9500310366232154,
+      "seeds": 258,
+      "episodes": 384,
+      "feature": "progress",
+      "threshold": 92.90625,
+      "gain": 27.295413501220253,
+      "left": {
+        "n": 664,
+        "hits": 546,
+        "risk": 0.822289156626506,
+        "seeds": 65,
+        "episodes": 70
+      },
+      "right": {
+        "n": 2558,
+        "hits": 2515,
+        "risk": 0.9831899921813917,
+        "seeds": 235,
+        "episodes": 314,
+        "feature": "progress",
+        "threshold": 94.40625,
+        "gain": 3.2760076889050254,
+        "left": {
+          "n": 615,
+          "hits": 577,
+          "risk": 0.9382113821138212,
+          "seeds": 71,
+          "episodes": 75
+        },
+        "right": {
+          "n": 1943,
+          "hits": 1938,
+          "risk": 0.9974266598044261,
+          "seeds": 193,
+          "episodes": 239
+        }
+      }
+    }
+  }
+}

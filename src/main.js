@@ -1,15 +1,7 @@
 
 import Phaser from 'phaser';
 
-import AStar from './ai/AStar.js';
-import DecisionMaker from './ai/DecisionMaker.js';
-
-import Clock from './simulation/Clock.js';
-import Student from './simulation/Student.js';
-import { ACTIVITIES } from './simulation/Activities.js';
-import AcademicScheduler from './simulation/AcademicScheduler.js';
-
-import CampusMap from './world/CampusMap.js';
+import SimulationEngine from './simulation/SimulationEngine.js';
 import CampusRenderer from './world/CampusRenderer.js';
 import StudentSprite from './world/StudentSprite.js';
 import InspectionPanel from './ui/InspectionPanel.js';
@@ -20,15 +12,15 @@ class CampusScene extends Phaser.Scene {
     }
 
     create() {
-        this.clock = new Clock();
-        this.academicScheduler = new AcademicScheduler();
-
         this.cameras.main.setBackgroundColor('#f5eedc');
-
-        // Create the campus and AI components
-        this.campus = new CampusMap();
-        this.astar = new AStar(this.campus);
-        this.decisionMaker = new DecisionMaker();
+        this.engine = new SimulationEngine({
+            createMovement: (student, campus, x, y) =>
+                new StudentSprite(this, student, campus, x, y)
+        });
+        this.clock = this.engine.clock;
+        this.campus = this.engine.campus;
+        this.students = this.engine.students;
+        this.studentSprites = this.engine.movements;
 
         this.campusRenderer = new CampusRenderer(
             this, this.campus
@@ -86,34 +78,6 @@ class CampusScene extends Phaser.Scene {
                 color: '#354b35'
             }
         ).setOrigin(1, 0).setDepth(31);
-
-        // Create students
-        this.students = [
-            new Student('Random Agent', 'random', '#c77949'),
-            new Student('Rule-based Agent', 'rule', '#528ab8'),
-            new Student('Rational Agent', 'rational', '#9573bd')
-        ];
-
-        // Starting tile positions
-        const positions = [
-            { x: 4, y: 4 },
-            { x: 25, y: 10 },
-            { x: 4, y: 10 }
-        ];
-
-        this.studentSprites = this.students.map(
-            (student, index) => {
-                const position = positions[index];
-
-                return new StudentSprite(
-                    this,
-                    student,
-                    this.campus,
-                    position.x,
-                    position.y
-                );
-            }
-        );
 
         // Create the student inspection panel
         this.inspectionPanel = new InspectionPanel(this);
@@ -208,72 +172,6 @@ class CampusScene extends Phaser.Scene {
         });
     }
 
-    updateAgent(student, sprite, period) {
-
-        // Case 1: Student is performing an activity
-        if (student.remainingTicks > 0) {
-            student.tick(period);
-            return;
-        }
-
-        // Case 2: Student has no planned activity
-        if (!sprite.pendingAction) {
-
-            const action =
-                this.decisionMaker.chooseAction(
-                    student,
-                    this.clock.day
-                );
-
-            const building =
-                this.campus.getBuilding(action.destination);
-
-            const path = this.astar.findPath(
-                {
-                    x: sprite.tileX,
-                    y: sprite.tileY
-                },
-                building.entrance
-            );
-
-            if (path.length === 0) {
-                student.tick(period);
-                return;
-            }
-
-            sprite.pendingAction = action;
-            sprite.setPath(path);
-        }
-
-        // Case 3: Student is traveling
-        if (sprite.isMoving) {
-
-            // Travel up to 6 tiles per simulation tick
-            for (let i = 0; i < 6; i++) {
-                if (!sprite.isMoving) break;
-
-                sprite.moveOneStep();
-            }
-
-            student.tick(period);
-            return;
-        }
-
-        // Case 4: Student has reached the destination
-        const action = sprite.pendingAction;
-
-        student.startActivity(
-            action.activity,
-            ACTIVITIES[action.activity],
-            action.target || null,
-            action.destination
-        );
-
-        sprite.pendingAction = null;
-
-        student.tick(period);
-    }
-
     resolveStudentOverlap() {
         const groups = new Map();
 
@@ -312,28 +210,7 @@ class CampusScene extends Phaser.Scene {
 
 
     updateClock() {
-        if (this.clock.paused || this.clock.finished) {
-            return;
-        }
-
-        const period = this.clock.getPeriod();
-
-        this.students.forEach((student, index) => {
-            this.updateAgent(
-                student,
-                this.studentSprites[index],
-                period
-            );
-        });
-
-        this.clock.tick();
-        
-        this.students.forEach(student => {
-            this.academicScheduler.update(
-                student,
-                this.clock
-            );
-        });
+        if (!this.engine.tick()) return;
 
         this.dayText.setText(
             `Day ${this.clock.day} / ${this.clock.maxDays}`

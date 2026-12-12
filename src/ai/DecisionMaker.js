@@ -22,6 +22,10 @@ export const ACTIONS = [
 ];
 
 export default class DecisionMaker {
+    constructor(random = Math.random) {
+        this.random = random;
+    }
+
 
     chooseAction(student, currentDay = 1) {
         switch (student.agentType) {
@@ -57,7 +61,7 @@ export default class DecisionMaker {
     // Select a random item from an array
     randomItem(items) {
         return items[
-            Math.floor(Math.random() * items.length)
+            Math.floor(this.random() * items.length)
         ];
     }
 

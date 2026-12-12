@@ -10,9 +10,10 @@ import {
 
 export default class MentalFatigue {
 
-    constructor(random = Math.random) {
+    constructor(random = Math.random, observationRandom = random) {
 
         this.random = random;
+        this.observationRandom = observationRandom;
 
         // Sample the initial actual hidden state
         this.stateIndex = this.sample(
@@ -24,9 +25,9 @@ export default class MentalFatigue {
 
     // Randomly select an index according
     // to a probability distribution
-    sample(probabilities) {
+    sample(probabilities, random = this.random) {
 
-        const randomValue = this.random();
+        const randomValue = random();
 
         let cumulative = 0;
 
@@ -64,7 +65,7 @@ export default class MentalFatigue {
             EMISSION_MATRIX[this.stateIndex];
 
         const observationIndex = this.sample(
-            probabilities
+            probabilities, this.observationRandom
         );
 
         this.lastObservation =
