@@ -50,9 +50,9 @@ function comfort(s) {
 }
 
 // Context (targets, health multiplier and routes) stays fixed for one solve.
-export function studentModel(student, catalog, clock, travel) {
-    const assignment = catalog.getAssignmentTargets(student).sort((a,b)=>a.deadlineDay-b.deadlineDay)[0];
-    const topic = catalog.getStudyTargets(student).sort((a,b)=>a.examDay-b.examDay || a.mastery-b.mastery)[0];
+export function studentModel(student, catalog, clock, travel, focus = {}) {
+    const assignment = focus.assignment ?? catalog.getAssignmentTargets(student).sort((a,b)=>a.deadlineDay-b.deadlineDay)[0];
+    const topic = focus.topic ?? catalog.getStudyTargets(student).sort((a,b)=>a.examDay-b.examDay || a.mastery-b.mastery)[0];
     const due = assignment ? assignment.deadlineDay*96 : Infinity;
     const exam = topic ? (topic.examDay-1)*96 +
         SUBJECTS.find(x=>x.id===topic.subjectId).examHour*4 : Infinity;
@@ -73,7 +73,7 @@ export function studentModel(student, catalog, clock, travel) {
             (a !== 'Assignment' || s.progress < 100) &&
             (a !== 'Study' || (s.mastery < 100 && s.time < exam));
     }
-    function transitions(s,a) {
+    function transitions(s,a, outputAt) {
         if (!available(s,a)) throw new Error('Unavailable action');
         const place = destinations.get(a), effect = ACTIVITIES[a];
         const walk = Math.min(end-s.time,travel(s.place,place));
@@ -89,9 +89,9 @@ export function studentModel(student, catalog, clock, travel) {
         let reward = comfort(next)-comfort(s)-0.12*ticks;
         if (a === 'Assignment') {
             const rate = settings.baseAssignmentGain*productivity/effect.duration;
-            next.progress = work(s.progress+rate*output);
+            next.progress = work(s.progress+rate*(outputAt ? outputAt(active) : output));
             const timelyTicks = Math.max(0,Math.min(active,due-1-s.time-walk));
-            timely = s.progress+rate*forecast(s.belief,a,timelyTicks).output >= 100;
+            timely = s.progress+rate*(outputAt ? outputAt(timelyTicks) : forecast(s.belief,a,timelyTicks).output) >= 100;
             const weight = s.time>=due ? 0.45 : due-s.time<=192 ? 1.2 : 0.8;
             reward += weight*(next.progress-s.progress);
             if (next.progress===100) reward += timely ? 12 : 4;
@@ -101,7 +101,7 @@ export function studentModel(student, catalog, clock, travel) {
         if (a === 'Study') {
             const useful = Math.max(0,Math.min(active,exam-s.time-walk));
             next.mastery = work(s.mastery+settings.baseStudyGain*productivity*
-                forecast(s.belief,a,useful).output/effect.duration);
+                (outputAt ? outputAt(useful) : forecast(s.belief,a,useful).output)/effect.duration);
             reward += (exam-s.time<=192 ? 1.35 : 1)*(next.mastery-s.mastery);
         }
         return branches.map(({p,belief}) => ({p,ticks,reward,next:{...next,belief}}));
