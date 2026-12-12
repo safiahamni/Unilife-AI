@@ -31,10 +31,12 @@ export function validateFeatures(f) {
 export function extractRisks(student, clock, movement) {
     if (student.agentType !== 'rational' || clock.finished) return [];
     const assignments = student.academic.assignments;
-    const pending = ASSIGNMENTS.filter(({id}) => !assignments[id].completed && !assignments[id].submitted);
+    const pending = (student.academic.calendar?.assignments ?? ASSIGNMENTS).filter(({id}) => !assignments[id].completed && !assignments[id].submitted);
+    // Never fabricate a supported workload or score unseen assignment types.
+    if (pending.length > ASSIGNMENTS.length) return [];
     const observations = [];
     for (const {id, deadlineDay} of pending) {
-        if (clock.day > deadlineDay) continue;
+        if (!ASSIGNMENTS.some(a=>a.id===id) || clock.day > deadlineDay) continue;
         const features = {
             minutesUntilDeadline: (deadlineDay + 1 - clock.day) * 1440 - clock.hour * 60 - clock.minute,
             progress: assignments[id].progress,

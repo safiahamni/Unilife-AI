@@ -1,5 +1,6 @@
+import { debtAfter, fatigueMatrix, workFactor } from '../../simulation/Recovery.js';
 import { EMISSION_MATRIX, FATIGUE_STATES, FATIGUE_MULTIPLIERS,
-    FATIGUE_UPDATE_INTERVAL, getTransitionMatrix } from '../FatigueConfig.js';
+    FATIGUE_UPDATE_INTERVAL } from '../FatigueConfig.js';
 import { ACTIVITIES } from '../../simulation/Activities.js';
 import { valueIteration } from './ValueIteration.js';
 
@@ -40,8 +41,8 @@ export function maxNode(model, state, leaf, gamma=0.98) {
 
 // Marginalize short work paths under the belief. No sampled or actual state.
 // Keep the engine's observation-only HMM posterior for each final observation.
-export function jointWork(model,s,a,active) {
-    const matrix = getTransitionMatrix(a);
+export function jointWork(model,s,a,active,walk=0) {
+    const arrival = debtAfter(s.sleepDebt,"Idle",walk);
     const grouped = new Map();
     function path(i,t,p,gains) {
         if (p===0) return;
@@ -55,11 +56,12 @@ export function jointWork(model,s,a,active) {
             });
             return;
         }
+        const debt = debtAfter(arrival,a,t);
         function advance(k,weight) {
-            const gain = FATIGUE_MULTIPLIERS[FATIGUE_STATES[k]];
+            const gain = workFactor(debt)*FATIGUE_MULTIPLIERS[FATIGUE_STATES[k]];
             path(k,t+1,p*weight,[...gains,gains[t-1]+gain]);
         }
-        if (t % FATIGUE_UPDATE_INTERVAL === 0) matrix[i].forEach((q,k)=>advance(k,q));
+        if (t % FATIGUE_UPDATE_INTERVAL === 0) fatigueMatrix(a,debt)[i].forEach((q,k)=>advance(k,q));
         else advance(i,1);
     }
     if (!['Study','Assignment'].includes(a) || !Number.isInteger(active) ||

@@ -1,3 +1,4 @@
+import { debtAfter, debtCost } from '../simulation/Recovery.js';
 import { ACTIVITIES } from '../simulation/Activities.js';
 
 import {
@@ -69,7 +70,7 @@ export default class DecisionMaker {
     getStudyTargets(student) {
         const targets = [];
 
-        SUBJECTS.forEach(subject => {
+        (student.academic.calendar?.subjects ?? SUBJECTS).forEach(subject => {
             // Skip exams that have already been taken
             if (
                 student.academic.examResults[subject.id]
@@ -98,7 +99,7 @@ export default class DecisionMaker {
 
     // Find all incomplete assignments
     getAssignmentTargets(student) {
-        return ASSIGNMENTS.filter(config =>
+        return (student.academic.calendar?.assignments ?? ASSIGNMENTS).filter(config =>
             !student.academic.assignments[config.id].completed
         ).map(config => ({
             assignmentId: config.id,
@@ -151,7 +152,7 @@ export default class DecisionMaker {
     ruleBasedAction(student, currentDay) {
 
         // Physical needs have priority
-        if (student.energy <= 25) {
+        if (student.energy <= 25 || student.sleepDebt >= 18) {
             return this.getAction('Sleep');
         }
 
@@ -363,6 +364,10 @@ export default class DecisionMaker {
                 score += recoveryBonus;
             }
 
+            if (student.sleepDebt !== undefined) {
+                score += debtCost(student.sleepDebt) -
+                    debtCost(debtAfter(student.sleepDebt,action.activity,effects.duration));
+            }
             // Prefer time-efficient activities
             score /= Math.sqrt(effects.duration);
 

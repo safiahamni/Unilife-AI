@@ -1,8 +1,9 @@
+import { debtAfter, debtCost, fatigueMatrix, workFactor } from '../../simulation/Recovery.js';
 import { ACTIONS } from '../DecisionMaker.js';
 import { ACTIVITIES } from '../../simulation/Activities.js';
 import { SUBJECTS, ACADEMIC_SETTINGS as settings } from '../../simulation/AcademicConfig.js';
 import { EMISSION_MATRIX, FATIGUE_STATES, FATIGUE_MULTIPLIERS,
-    FATIGUE_UPDATE_INTERVAL, getTransitionMatrix } from '../FatigueConfig.js';
+    FATIGUE_UPDATE_INTERVAL } from '../FatigueConfig.js';
 import { valueIteration } from './ValueIteration.js';
 
 const destinations = new Map(ACTIONS.map(a => [a.activity,a.destination]));
@@ -21,16 +22,19 @@ function bin(b) {
 }
 
 const kernels = new Map();
-function forecast(belief, action, ticks) {
-    const key = [belief,action,ticks].join('/');
+function forecast(belief, action, ticks, debt) {
+    const key = [belief,action,ticks,debt].join('/');
     if (kernels.has(key)) return kernels.get(key);
     let b = belief.split(',').map(x => Number(x)/10);
-    const matrix = getTransitionMatrix(action);
+
     let output = 0;
     for (let t=1; t<=ticks; t++) {
-        if (t % FATIGUE_UPDATE_INTERVAL === 0)
+        debt = debtAfter(debt,action);
+        if (t % FATIGUE_UPDATE_INTERVAL === 0) {
+            const matrix = fatigueMatrix(action,debt);
             b = b.map((_,j) => sum(b.map((p,i) => p*matrix[i][j])));
-        output += sum(b.map((p,i) => p*FATIGUE_MULTIPLIERS[FATIGUE_STATES[i]]));
+        }
+        output += workFactor(debt)*sum(b.map((p,i) => p*FATIGUE_MULTIPLIERS[FATIGUE_STATES[i]]));
     }
     // Marginalize intermediate evidence and condition only on the last observation.
     const branches = ticks < FATIGUE_UPDATE_INTERVAL ? [{p:1,belief}] :
@@ -64,6 +68,7 @@ export function studentModel(student, catalog, clock, travel, focus = {}) {
         progress:work(assignment?.progress ?? 100), mastery:work(topic?.mastery ?? 100),
         belief:bin(student.hmm.getBelief())
     };
+    if (student.sleepDebt !== undefined) root.sleepDebt = student.sleepDebt;
     if (![student.energy,student.stress,student.hunger,assignment?.progress ?? 0,topic?.mastery ?? 0]
         .every(x=>Number.isFinite(x) && x>=0 && x<=100) || !Number.isInteger(root.time) ||
         root.time<0 || root.time>=end || clock.finished) throw new Error('Invalid decision state');
@@ -79,7 +84,8 @@ export function studentModel(student, catalog, clock, travel, focus = {}) {
         const walk = Math.min(end-s.time,travel(s.place,place));
         const active = Math.min(effect.duration,end-s.time-walk);
         const ticks = walk+active, fraction = active/effect.duration;
-        const {output,branches} = forecast(s.belief,a,active);
+        const arrival = debtAfter(s.sleepDebt,'Idle',walk);
+        const {output,branches} = forecast(s.belief,a,active,arrival);
         const next = {...s, time:s.time+ticks, place,
             energy:clamp(Math.max(0,s.energy-walk)+effect.energy*fraction),
             stress:clamp(s.stress+effect.stress*fraction),
@@ -87,11 +93,15 @@ export function studentModel(student, catalog, clock, travel, focus = {}) {
         // Reward observable gains, with additional urgency inside 48 hours.
         let timely = false;
         let reward = comfort(next)-comfort(s)-0.12*ticks;
+        if (arrival !== undefined) {
+            next.sleepDebt = debtAfter(arrival,a,active);
+            reward += debtCost(s.sleepDebt)-debtCost(next.sleepDebt);
+        }
         if (a === 'Assignment') {
             const rate = settings.baseAssignmentGain*productivity/effect.duration;
             next.progress = work(s.progress+rate*(outputAt ? outputAt(active) : output));
             const timelyTicks = Math.max(0,Math.min(active,due-1-s.time-walk));
-            timely = s.progress+rate*(outputAt ? outputAt(timelyTicks) : forecast(s.belief,a,timelyTicks).output) >= 100;
+            timely = s.progress+rate*(outputAt ? outputAt(timelyTicks) : forecast(s.belief,a,timelyTicks,arrival).output) >= 100;
             const weight = s.time>=due ? 0.45 : due-s.time<=192 ? 1.2 : 0.8;
             reward += weight*(next.progress-s.progress);
             if (next.progress===100) reward += timely ? 12 : 4;
@@ -101,7 +111,7 @@ export function studentModel(student, catalog, clock, travel, focus = {}) {
         if (a === 'Study') {
             const useful = Math.max(0,Math.min(active,exam-s.time-walk));
             next.mastery = work(s.mastery+settings.baseStudyGain*productivity*
-                (outputAt ? outputAt(useful) : forecast(s.belief,a,useful).output)/effect.duration);
+                (outputAt ? outputAt(useful) : forecast(s.belief,a,useful,arrival).output)/effect.duration);
             reward += (exam-s.time<=192 ? 1.35 : 1)*(next.mastery-s.mastery);
         }
         return branches.map(({p,belief}) => ({p,ticks,reward,next:{...next,belief}}));
@@ -120,7 +130,7 @@ export class MDPPolicy {
         const entrance = name => engine.campus.getBuilding(name).entrance;
         this.travel = (from,to) => {
             const point = from==='start' ? {x:this.movement.tileX,y:this.movement.tileY} : entrance(from);
-            const key = [point.x,point.y,to].join('/');
+            const key = [engine.campus.revision,point.x,point.y,to].join('/');
             if (!routes.has(key)) {
                 const path = engine.astar.findPath(point,entrance(to));
                 if (!path.length) throw new Error('Unreachable destination');

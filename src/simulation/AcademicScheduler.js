@@ -12,7 +12,7 @@ export default class AcademicScheduler {
     }
 
     checkAssignments(student, clock) {
-        ASSIGNMENTS.forEach(config => {
+        (student.academic.calendar?.assignments ?? ASSIGNMENTS).forEach(config => {
             const assignment =
                 student.academic.assignments[config.id];
 
@@ -29,7 +29,7 @@ export default class AcademicScheduler {
     }
 
     checkExams(student, clock) {
-        SUBJECTS.forEach(subject => {
+        (student.academic.calendar?.subjects ?? SUBJECTS).forEach(subject => {
             const alreadyTaken =
                 student.academic.examResults[subject.id] !== null;
 

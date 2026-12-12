@@ -93,7 +93,7 @@ export default class AcademicProgress {
     }
 
     getIncompleteAssignments() {
-        return ASSIGNMENTS.filter(assignment =>
+        return (this.calendar?.assignments ?? ASSIGNMENTS).filter(assignment =>
             !this.assignments[assignment.id].completed
         );
     }
@@ -114,7 +114,7 @@ export default class AcademicProgress {
     submitAssignment(assignmentId, currentDay) {
         const assignment = this.assignments[assignmentId];
 
-        const config = ASSIGNMENTS.find(
+        const config = (this.calendar?.assignments ?? ASSIGNMENTS).find(
             item => item.id === assignmentId
         );
 

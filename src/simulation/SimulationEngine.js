@@ -1,3 +1,5 @@
+import CampusEvents from './CampusEvents.js';
+import { SUBJECTS, ASSIGNMENTS } from './AcademicConfig.js';
 import AStar from '../ai/AStar.js';
 import DecisionMaker from '../ai/DecisionMaker.js';
 
@@ -10,7 +12,7 @@ import CampusMap from '../world/CampusMap.js';
 import Movement from './Movement.js';
 
 export default class SimulationEngine {
-    constructor({ random = Math.random, streams, onDecision, createMovement } = {}) {
+    constructor({ random = Math.random, streams, onDecision, createMovement, environment = "legacy", events = "off" } = {}) {
         this.clock = new Clock();
         this.academicScheduler = new AcademicScheduler();
         this.campus = new CampusMap();
@@ -44,6 +46,45 @@ export default class SimulationEngine {
                 ? createMovement(student, this.campus, x, y)
                 : new Movement(x, y);
         });
+        if (!['legacy','campus'].includes(environment) || !['off','manual','auto'].includes(events) ||
+            (environment==='legacy' && events!=='off') || (events==='auto' && !streams?.events))
+            throw Error('Invalid environment or event source');
+        this.environment = environment;
+        this.lastActions = {};
+        if (environment==='campus') {
+            this.calendar = structuredClone({subjects:SUBJECTS,assignments:ASSIGNMENTS});
+            this.campus.revision = 0;
+            for (const s of this.students) {
+                s.academic.calendar = this.calendar;
+                s.sleepDebt = 0;
+            }
+            this.events = new CampusEvents(this,events,streams?.events);
+        }
+    }
+
+    triggerEvent(request) {
+        return this.events?.trigger(request) ?? {outcome:'rejected',reason:'legacy'};
+    }
+
+    snapshot() {
+        return structuredClone({
+            day:this.clock.day,time:this.clock.getTime(),finished:this.clock.finished,
+            environment:this.environment, policy:this.selectedPolicy ?? 'rational',
+            calendar:this.calendar ?? {subjects:SUBJECTS,assignments:ASSIGNMENTS},
+            active:this.events?.active ?? [], history:this.events?.history ?? [],
+            students:this.students.map(s=>({
+                agent:s.agentType,sleepDebt:s.sleepDebt ?? null,
+                health:s.health,energy:s.energy,hunger:s.hunger,stress:s.stress,
+                wellbeing:(s.health+s.energy+200-s.hunger-s.stress)/4,
+                belief:s.hmm?.getBelief(),mastery:s.academic.getOverallMastery(),
+                averageExam:s.academic.getAverageExamScore(),
+                exams:s.academic.examResults,assignments:s.academic.assignments,
+                onTime:Object.values(s.academic.assignments).filter(a=>a.submitted && !a.late).length,
+                late:Object.values(s.academic.assignments).filter(a=>a.late).length,
+                outstanding:s.academic.getIncompleteAssignments().length,
+                decision:this.lastActions[s.agentType]
+            }))
+        });
     }
 
     updateAgent(student, movement, period) {
@@ -64,6 +105,17 @@ export default class SimulationEngine {
                     this.clock.day
                 );
 
+            this.lastActions[student.agentType] = {
+                day:this.clock.day,time:this.clock.getTime(),action,
+                basis:student.agentType==='random' ? 'Random legal activity' :
+                    student.agentType==='rule' ? ({
+                        Sleep:'Low energy, sleep debt or poor health',Eat:'High hunger',
+                        Study:'Nearest exam and weakest topic',Assignment:'Earliest outstanding deadline',
+                        Relax:'High stress or no remaining work'
+                    })[action.activity] :
+                    this.selectedPolicy ?? 'rational',
+                scores:student.lastDecisionScores,plan:student.agentType==='rational' ? this.latestPlan : undefined
+            };
             const building =
                 this.campus.getBuilding(action.destination);
 
@@ -137,6 +189,7 @@ export default class SimulationEngine {
             );
         });
 
+        this.events?.update();
         return true;
     }
 }

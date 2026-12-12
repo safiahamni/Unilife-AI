@@ -43,7 +43,8 @@ export function balancedModel(student,catalog,clock,travel,movement,predictor) {
         outcomes(s,a) {
             if (a!=='Study' && a!=='Assignment') return model.transitions(s,a);
             const ticks = model.transitions(s,a)[0].ticks;
-            return jointWork(model,s,a,Math.max(0,ticks-travel(s.place,'library')));
+            const walk = Math.min(ticks, travel(s.place,'library'));
+            return jointWork(model,s,a,ticks-walk,walk);
         }
     };
     return model;

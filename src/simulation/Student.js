@@ -1,3 +1,4 @@
+import { debtAfter, fatigueMatrix, workFactor } from './Recovery.js';
 import AcademicProgress from './AcademicProgress.js';
 
 import {
@@ -11,7 +12,6 @@ import HiddenMarkovModel
     from '../ai/HiddenMarkovModel.js';
 
 import {
-    getTransitionMatrix,
     FATIGUE_UPDATE_INTERVAL
 } from '../ai/FatigueConfig.js';
 
@@ -214,7 +214,7 @@ export default class Student {
         // Choose transition probabilities
         // based on the current activity
         const transitionMatrix =
-            getTransitionMatrix(activity);
+            fatigueMatrix(activity,this.sleepDebt);
 
         // Environment updates the actual hidden state
         // and generates observable evidence
@@ -253,7 +253,7 @@ export default class Student {
             this.mentalFatigue.getProductivityMultiplier();
 
         const productivity =
-            healthMultiplier *
+            healthMultiplier * workFactor(this.sleepDebt) *
             locationMultiplier *
             fatigueMultiplier;
 
@@ -285,6 +285,8 @@ export default class Student {
 
     tick(period = 'Day') {
 
+        if (this.sleepDebt !== undefined)
+            this.sleepDebt = debtAfter(this.sleepDebt,this.currentActivity);
         this.updateMentalFatigue();
 
         const isSleeping =
