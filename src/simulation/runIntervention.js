@@ -1,3 +1,4 @@
+import { MDPPolicy } from '../ai/mdp/StudentMDP.js';
 import SimulationEngine from './SimulationEngine.js';
 import { createStreams } from './RandomStreams.js';
 import MLAssistedPolicy from '../ai/ml/MLAssistedPolicy.js';
@@ -5,11 +6,15 @@ import { loadModelA } from '../ai/ml/AssignmentRiskPredictor.js';
 
 // Single-run integration entry point. The baseline has no artifact dependency.
 export function createIntervention(seed, { policy = 'rational', directory, manifest, options } = {}) {
-    if (!['rational', 'rational_ml'].includes(policy)) throw new Error('Unknown experimental policy');
+    if (!['rational', 'rational_ml', 'rational_mdp'].includes(policy)) throw new Error('Unknown experimental policy');
     const engine = new SimulationEngine({ streams: createStreams(seed) });
     const decisions = [];
     let ticks = 0;
     let config, modelVersion;
+    if (policy === 'rational_mdp') {
+        engine.policies.set('rational', new MDPPolicy(engine, plan =>
+            decisions.push({decisionTick:ticks, ...plan})));
+    }
     if (policy === 'rational_ml') {
         const model = loadModelA(directory, manifest);
         const index = engine.students.findIndex(s => s.agentType === 'rational');
