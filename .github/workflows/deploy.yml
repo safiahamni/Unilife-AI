@@ -44,3 +44,15 @@ jobs:
       - name: Publish verified build
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check published page and Vite assets
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          curl --fail --location --retry 5 --retry-all-errors --max-time 30 "$SITE" -o page.html
+          grep -Fq 'UniLife AI' page.html
+          for ext in js css; do
+            asset=$(grep -oE "/Unilife-AI/assets/[^\"]+\.$ext" page.html | head -1)
+            test -n "$asset"
+            curl --fail --location --retry 3 --retry-all-errors --max-time 30 "${SITE%/}/assets/${asset##*/}" -o "index.$ext"
+            test -s "index.$ext"
+          done

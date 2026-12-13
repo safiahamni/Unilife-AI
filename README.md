@@ -1,5 +1,7 @@
 # UniLife AI: The Road to Finals
 
+**[Live Demo — Play UniLife AI](https://safiahamni.github.io/Unilife-AI/)**
+
 **What happens when a student has to choose between finishing coursework, preparing for an exam and getting enough sleep?** UniLife AI follows three autonomous students through the same 14-day semester. Change the Rational student's strategy, introduce a disruption and inspect the decisions that follow.
 
 ![Three students navigating campus with a live inspection panel](docs/screenshots/campus.png)
