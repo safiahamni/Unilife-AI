@@ -23,6 +23,7 @@
   },
   "homepage": "https://github.com/safiahamni/Unilife-AI#readme",
   "dependencies": {
+    "@noble/hashes": "^2.0.1",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

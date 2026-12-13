@@ -119,13 +119,13 @@ export default class CampusRenderer {
         // Building sign
         this.scene.add.text(
             x + w / 2,
-            y + 17,
+            y + (entranceAbove ? h - 16 : 17),
             building.name,
             {
                 fontSize: '16px',
                 fontFamily: 'Arial',
                 fontStyle: 'bold',
-                color: '#ffffff'
+                color: entranceAbove ? '#263950' : '#ffffff'
             }
         ).setOrigin(0.5);
     }
@@ -150,12 +150,12 @@ export default class CampusRenderer {
         this.drawTree(x + w - 25, y + 60);
 
         this.scene.add.text(
-            x + w / 2, y + 15, 'Park',
+            x + w / 2, y + 37, 'Park',
             {
                 fontSize: '16px',
                 fontFamily: 'Arial',
                 fontStyle: 'bold',
-                color: '#ffffff'
+                color: '#263950'
             }
         ).setOrigin(0.5);
     }

@@ -67,7 +67,7 @@ export default class StudentSprite extends Movement {
             0, 24,
             student.name.replace(' Agent', ''),
             {
-                fontSize: '11px',
+                fontSize: '13px',
                 fontFamily: 'Arial',
                 color: '#ffffff',
                 backgroundColor: '#48583e',
@@ -78,7 +78,7 @@ export default class StudentSprite extends Movement {
         // Current activity label
         this.activityText = scene.add.text(
             0, 40, 'Idle', {
-                fontSize: '11px',
+                fontSize: '13px',
                 fontFamily: 'Arial',
                 color: '#354b35',
                 backgroundColor: '#fffaf0',
@@ -124,6 +124,7 @@ export default class StudentSprite extends Movement {
             this.tileY
         );
 
+        this.frames?.push({x:position.x,y:position.y+MAP_OFFSET_Y});
         this.container.setPosition(
             position.x,
             position.y + MAP_OFFSET_Y

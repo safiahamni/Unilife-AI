@@ -1,6 +1,7 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '@noble/hashes/sha2.js';
+const encoder = new TextEncoder();
 
-// Headless experiments only. Domain and counter determine each draw, so
+// Domain and counter determine each draw, so
 // neither creation order nor draws from other domains advance this stream.
 export function createStream(seed, domain) {
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
@@ -8,8 +9,7 @@ export function createStream(seed, domain) {
     }
     const prefix = JSON.stringify(['unilife-v1', seed, domain]);
     let counter = 0;
-    return () => createHash('sha256').update(prefix + counter++).digest()
-        .readUInt32BE(0) / 4294967296;
+    return () => new DataView(sha256(encoder.encode(prefix + counter++)).buffer).getUint32(0) / 4294967296;
 }
 
 export function createStreams(seed) {

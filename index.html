@@ -1,14 +1,25 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UniLife AI - The Road to Finals</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UniLife AI — The Road to Finals</title>
+<link rel="icon" href="data:,">
 </head>
 <body>
-    <div id="game-container"></div>
-
-    <script type="module" src="/src/main.js"></script>
-</body>
-</html>
+<header><strong><svg width="34" height="27" viewBox="0 0 34 27" aria-hidden="true"><path fill="#253952" d="M0 8 17 0l17 8v3l-3 1v10h-3v-9l-11 5L0 11zm6 8 11 5 9-5v6l-9 5-11-5Z"/><path fill="#ffbb4c" d="M27 20h5v5h-5z"/></svg> UniLife AI</strong><button id="help" type="button">? &nbsp; How it works</button></header>
+<main id="app"></main>
+<dialog id="guide"><form method="dialog"><button>Close ×</button></form>
+<h2>How it works</h2>
+<p>Watch three autonomous students for 14 days. Select a student to see their choices. Pause to read scores or change the campus. The selected strategy applies only to the purple student.</p>
+<dl>
+<dt>A* heuristic search</dt><dd>Everyone finds a short walk to their destination and reroutes around closures.</dd>
+<dt>Hidden Markov Model</dt><dd>The Rational student updates estimates of mental fatigue from signs of focus. The real state stays hidden from decisions.</dd>
+<dt>Decision Tree</dt><dd>ML-assisted Rational uses a frozen tree to estimate missed deadlines. Advanced policies can optionally use it to focus on an assignment. The model learned from legacy Rational behaviour. New events and sleep debt can change its accuracy. In earlier matched tests, the simple completion heuristic beat the ML intervention on timely submissions.</dd>
+<dt>Markov Decision Process</dt><dd>The MDP strategies represent needs, work and uncertainty as states and possible transitions.</dd>
+<dt>Value Iteration</dt><dd>Planners compare rewards now with discounted future rewards over three activities. Balanced planning accounts for sustained physical strain and subject gaps.</dd>
+<dt>Expectimax</dt><dd>Only this strategy explicitly weighs different short-term progress and fatigue outcomes, then uses two MDP steps to estimate what follows.</dd>
+</dl>
+<p>Sleep debt and wellbeing are simplified game mechanics. One semester is a demonstration, not a controlled experiment. A seed replays automatic events. Repeat manual events at the same times to reproduce their effects.</p></dialog>
+<script type="module" src="/src/main.js"></script>
+</body></html>

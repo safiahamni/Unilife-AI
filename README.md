@@ -1,5 +1,90 @@
-# Unilife-AI
-An interactive AI simulation of university student life and rational decision-making.
+# UniLife AI — The Road to Finals
+
+Watch three autonomous students share a campus for 14 days. Random samples legal
+activities, Rule-based follows priorities and Rational uses the strategy you
+choose. The students travel, recover, submit coursework and take three exams.
+
+![Semester setup](docs/screenshots/setup.png)
+
+## Launch and demonstrate
+
+Use Node.js 24 and npm. From the project directory run
+
+```sh
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite, usually http://localhost:5173. For a
+repeatable classroom demo leave the seed at 42, choose **Balanced MDP** and
+press **Start Simulation**. At 5× the semester takes about 80 seconds on
+the test machine. At 1× each 15-minute tick takes 300 ms. Pause to inspect
+choices, or use Restart to change settings. How it works pauses the simulation
+while open. A seed is an unsigned 32-bit integer.
+
+- Click a student or their name. Scroll Student to see physical condition,
+  estimated fatigue for Rational, subject mastery, deadlines and exam scores.
+  Decision shows the latest calculation. AI log keeps 20 compact Rational
+  decisions and the two leading scores for each.
+- Automatic events use a dedicated seeded schedule. Disable them to run with
+  manual events only. Choose a type and target in Campus events, set the day
+  if applicable and press Trigger event. You can add one 100-point surprise
+  assignment, advance an eligible exam, extend a deadline or close one path
+  for 24 simulated hours. Expand Event history for changes or rejected requests.
+- For a visible A* detour, start seed 42 with Balanced MDP and pause near
+  day 1 at 07:15. Choose Blocked Campus Path and Library walk. If a student's
+  current route crosses that tile the notice reports the replacement length.
+  Replay manual requests at the same simulation times for reproducibility.
+- At the end compare the three students and export JSON. The academic index
+  averages the assignment and exam means equally. Physical wellbeing averages
+  health, energy, 100 minus stress and 100 minus hunger. Activity hours sum
+  to 329 per student. Exhaustion is measured after ticks for the final report
+  only. A single run cannot establish which policy generalizes best.
+
+[Campus](docs/screenshots/campus.png) · [Decision inspection](docs/screenshots/decision.png)
+· [Path event](docs/screenshots/reroute.png) · [Final results](docs/screenshots/results.png)
+
+## Strategies and AI concepts
+
+All students use **A\*** to find short paths and avoid closed tiles. Rational
+estimates Fresh, Tired and Exhausted probabilities from focus observations
+with a **Hidden Markov Model**. Sleep debt is separately observable.
+
+| Strategy | How it chooses |
+|---|---|
+| Original Rational | Scores current needs, productivity and urgency per activity. |
+| ML-assisted Rational | A frozen **Decision Tree** estimates deadline risk under the legacy baseline. A bounded bonus can change the choice. |
+| Completion Heuristic | Uses the same bonus protections with a 90% progress rule. Both interventions use a cap of 4 and a 48-hour window. |
+| Original MDP | A **Markov Decision Process** represents needs, academic work and uncertain transitions. **Value Iteration** compares rewards and discounted future values over three actions. |
+| Balanced MDP | Also penalizes sustained physical strain and considers mastery gaps across subjects. Recommended for a responsive planning demonstration. |
+| Expectimax + MDP | A MAX node compares actions. CHANCE nodes weigh possible productivity and fatigue outcomes. Two MDP steps estimate continuation after the first action. |
+
+The optional Model A switch for Balanced and Expectimax is off by default.
+It helps prioritize eligible assignments without treating legacy risk as
+action success probability. The model may be miscalibrated after campus
+changes. Prediction skips surprise assignments and workloads above three.
+
+## Architecture and evidence
+
+Phaser renders the campus and interpolates movement in `src/main.js`.
+`SimulationEngine` owns time, scheduling, student updates and events.
+`selectPolicy.js` assembles the selected strategy. The browser and Node
+share SHA-256 domain-separated streams via @noble/hashes. The UI imports
+the small Model A files as raw text. Both loaders verify hashes, feature
+order and tree structure in `verifyModelA.js`. The UI never needs Node file
+access. `Performance.js` aggregates outcomes separately from decisions.
+Pixelify Sans is bundled under the [SIL Open Font License](src/ui/OFL.txt).
+
+In the legacy 500-seed confirmation the completion heuristic exceeded the ML
+intervention by five percentage points on timely submission. The original
+planner improved academics but strained wellbeing. Balanced planning reduced
+physical strain, yet frequent naps displaced full sleep. In the 20-seed
+recovery pilot, both advanced planners resumed full sleep and exhaustion
+fell about ten percentage points. Mean exam scores fell about four points.
+These are separate experiments under different conditions. Sleep debt is a
+game mechanic without medical validation. Planning is short-horizon and
+Expectimax costs more computation. See [Phase 2](PHASE2.md),
+[Phase 3](PHASE3.md) and [Phase 4](PHASE4.md) for reproduction and caveats.
 
 ## Development
 
@@ -22,7 +107,7 @@ Alternatively import `runHeadless(seed)` from `src/simulation/runHeadless.js`.
 The returned object contains the seed, tick count, final per-agent results and
 samples. A run uses one local random stream shared by all three agents in
 their original update order. Changing one policy can affect subsequent draws
-for other agents. Browser gameplay still uses Math.random and collects no data.
+for other agents. The browser uses isolated streams and the campus environment.
 
 Each sample records one incomplete assignment before an agent chooses an
 action, through the end of its deadline day. The same assignment can appear
@@ -38,12 +123,12 @@ independent assignments. No model is trained.
 
 ## Rational assignment-risk experiments
 
-The browser and `runHeadless(seed)` retain the shared legacy stream.
+`runHeadless(seed)` retains the shared legacy stream.
 Use `runHeadless(seed, { mode: 'isolated' })` in Node for separate deterministic
 policy, fatigue transition, observation and planning streams per agent.
 The master seed and domain name prefix a SHA-256 counter. Each stream takes
 the first 32 bits of each digest. Initial fatigue uses the transition stream.
-Planning and external event streams are reserved for future use. The same
+The campus event system uses the separate external event stream. The same
 seed in different modes does not imply the same trajectory.
 
 Generate a small audit batch in a **new** directory with Node 24.
@@ -130,4 +215,5 @@ health below 80 halve it once. Ties retain the baseline ordering.
 The decision log is a local comparison at the assisted student's current state.
 It records both winners, target-specific scores, reasons and factor inputs.
 Use separate matched runs for outcome comparisons. Baseline runs leave this
-log empty. Keep exported logs outside Git. No browser policy is changed.
+log empty. Keep exported logs outside Git. The example above uses the earlier
+development cap of 2. The browser uses the later selected cap of 4.
